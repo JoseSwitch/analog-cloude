@@ -1,0 +1,54 @@
+task-manager/
+├── public/
+│   ├── css/
+│   │   ├── styles.css
+│   │   └── responsive.css
+│   ├── js/
+│   │   ├── main.js
+│   │   ├── auth.js
+│   │   └── tasks.js
+│   └── images/
+├── src/
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── taskController.js
+│   │   └── userController.js
+│   ├── models/
+│   │   ├── User.js
+│   │   ├── Task.js
+│   │   └── Category.js
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   ├── taskRoutes.js
+│   │   └── index.js
+│   ├── middleware/
+│   │   ├── authMiddleware.js
+│   │   └── validationMiddleware.js
+│   └── utils/
+│       ├── database.js
+│       ├── helpers.js
+│       └── validators.js
+├── views/
+│   ├── layouts/
+│   │   └── main.hbs
+│   ├── partials/
+│   │   ├── header.hbs
+│   │   ├── footer.hbs
+│   │   └── sidebar.hbs
+│   ├── index.hbs
+│   ├── login.hbs
+│   ├── register.hbs
+│   ├── dashboard.hbs
+│   └── tasks/
+│       ├── list.hbs
+│       ├── create.hbs
+│       └── edit.hbs
+├── config/
+│   ├── database.js
+│   └── passport.js
+├── tests/
+│   ├── unit/
+│   └── integration/
+├── package.json
+├── server.js
+└── README.md
