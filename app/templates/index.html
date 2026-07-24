@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Task Manager</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <main>
+      <h1>Task Manager</h1>
+
+      {% if current_user.is_authenticated %}
+        <div id="userInfo">Signed in as {{ current_user.username }} <button id="logoutBtn">Logout</button></div>
+      {% else %}
+        <div id="authLinks">
+          <button id="showLogin">Login</button>
+          <button id="showRegister">Register</button>
+        </div>
+
+        <div id="authForms" style="display:none; margin-top:8px">
+          <form id="loginForm" style="display:none">
+            <input name="username" id="loginUsername" placeholder="username" required>
+            <input name="password" id="loginPassword" placeholder="password" type="password" required>
+            <button type="submit">Sign in</button>
+            <button type="button" id="cancelLogin">Cancel</button>
+            <div id="loginError" style="color:red"></div>
+          </form>
+
+          <form id="registerForm" style="display:none">
+            <input name="username" id="regUsername" placeholder="username" required>
+            <input name="password" id="regPassword" placeholder="password" type="password" required>
+            <button type="submit">Register</button>
+            <button type="button" id="cancelRegister">Cancel</button>
+            <div id="regError" style="color:red"></div>
+          </form>
+        </div>
+      {% endif %}
+
+      <section>
+        <h2>Tasks</h2>
+        <div id="notif" style="margin-bottom:8px"></div>
+        <form id="createForm">
+          <input id="title" placeholder="New task title" required>
+          <button type="submit">Add</button>
+        </form>
+        <ul id="tasks"></ul>
+      </section>
+
+      <script>
+        const tasksEl = document.getElementById('tasks');
+        const form = document.getElementById('createForm');
+
+        async function loadTasks() {
+          const res = await fetch('/api/tasks', { credentials: 'same-origin' });
+          const data = await res.json();
+          tasksEl.innerHTML = '';
+          data.forEach(t => {
+            const li = document.createElement('li');
+            li.textContent = t.title + (t.completed ? ' ✅' : '');
+            const del = document.createElement('button');
+            del.textContent = 'Delete';
+            del.style.marginLeft = '8px';
+            del.onclick = async () => {
+                const res = await fetch(`/api/tasks/${t.id}`, { method: 'DELETE', credentials: 'same-origin' });
+                if (!res.ok) return showNotif((await res.json()).error || 'Delete failed', true);
+                showNotif('Task deleted');
+                loadTasks();
+            };
+            const toggle = document.createElement('button');
+            toggle.textContent = t.completed ? 'Mark undone' : 'Mark done';
+            toggle.style.marginLeft = '6px';
+            toggle.onclick = async () => {
+                const res = await fetch(`/api/tasks/${t.id}`, { method: 'PUT', credentials: 'same-origin', headers: {'Content-Type':'application/json'}, body: JSON.stringify({completed: !t.completed}) });
+                if (!res.ok) return showNotif((await res.json()).error || 'Update failed', true);
+                showNotif('Task updated');
+                loadTasks();
+            };
+            li.appendChild(toggle);
+            li.appendChild(del);
+            tasksEl.appendChild(li);
+          });
+        }
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const title = document.getElementById('title').value.trim();
+          if (!title) return;
+          const res = await fetch('/api/tasks', { method: 'POST', credentials: 'same-origin', headers: {'Content-Type':'application/json'}, body: JSON.stringify({title}) });
+          if (!res.ok) return showNotif((await res.json()).error || 'Create failed', true);
+          document.getElementById('title').value = '';
+          showNotif('Task created');
+          loadTasks();
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+          loadTasks();
+          const logoutBtn = document.getElementById('logoutBtn');
+          if (logoutBtn) {
+            logoutBtn.addEventListener('click', async () => {
+              const res = await fetch('/logout', { method: 'POST', credentials: 'same-origin' });
+              if (!res.ok) return showNotif('Logout failed', true);
+              // show login/register UI
+              const userInfo = document.getElementById('userInfo');
+              if (userInfo) userInfo.remove();
+              const authLinks = document.createElement('div');
+              authLinks.id = 'authLinks';
+              const lbtn = document.createElement('button'); lbtn.id = 'showLogin'; lbtn.textContent = 'Login';
+              const rbtn = document.createElement('button'); rbtn.id = 'showRegister'; rbtn.textContent = 'Register';
+              authLinks.appendChild(lbtn); authLinks.appendChild(rbtn);
+              document.querySelector('main').insertBefore(authLinks, document.querySelector('section'));
+              bindAuthButtons();
+              showNotif('Logged out');
+              loadTasks();
+            });
+          }
+
+          // Auth UI
+          const showLogin = document.getElementById('showLogin');
+          const showRegister = document.getElementById('showRegister');
+          const authForms = document.getElementById('authForms');
+          const loginForm = document.getElementById('loginForm');
+          const registerForm = document.getElementById('registerForm');
+          const cancelLogin = document.getElementById('cancelLogin');
+          const cancelRegister = document.getElementById('cancelRegister');
+
+          function bindAuthButtons(){
+            const showLoginBtn = document.getElementById('showLogin');
+            const showRegisterBtn = document.getElementById('showRegister');
+            if (showLoginBtn) showLoginBtn.addEventListener('click', () => { authForms.style.display = ''; loginForm.style.display = ''; registerForm.style.display = 'none'; });
+            if (showRegisterBtn) showRegisterBtn.addEventListener('click', () => { authForms.style.display = ''; registerForm.style.display = ''; loginForm.style.display = 'none'; });
+          }
+          bindAuthButtons();
+          if (cancelLogin) cancelLogin.addEventListener('click', () => { authForms.style.display='none'; loginForm.style.display='none'; });
+          if (cancelRegister) cancelRegister.addEventListener('click', () => { authForms.style.display='none'; registerForm.style.display='none'; });
+
+          loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            const res = await fetch('/login', { method: 'POST', credentials: 'same-origin', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username, password}) });
+            if (res.ok) {
+              const info = await res.json();
+              // replace auth links with user info
+              const authLinksEl = document.getElementById('authLinks');
+              if (authLinksEl) authLinksEl.remove();
+              const authFormsEl = document.getElementById('authForms'); if (authFormsEl) authFormsEl.style.display='none';
+              const userInfo = document.createElement('div'); userInfo.id = 'userInfo'; userInfo.innerHTML = `Signed in as ${info.username} <button id="logoutBtn">Logout</button>`;
+              document.querySelector('main').insertBefore(userInfo, document.querySelector('section'));
+              document.getElementById('loginError').textContent = '';
+              // rebind logout
+              const logout = document.getElementById('logoutBtn'); if (logout) logout.addEventListener('click', async () => { const r = await fetch('/logout', {method:'POST', credentials:'same-origin'}); if (r.ok){ userInfo.remove(); bindAuthButtons(); showNotif('Logged out'); loadTasks(); } });
+              showNotif('Logged in');
+              loadTasks();
+            } else document.getElementById('loginError').textContent = (await res.json()).error || 'Login failed';
+          });
+
+          registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('regUsername').value;
+            const password = document.getElementById('regPassword').value;
+            const res = await fetch('/register', { method: 'POST', credentials: 'same-origin', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username, password}) });
+            if (res.ok) {
+              // auto-login by posting to login endpoint
+              const lr = await fetch('/login', { method: 'POST', credentials: 'same-origin', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username, password}) });
+              if (lr.ok) {
+                const info = await lr.json();
+                const authLinksEl = document.getElementById('authLinks');
+                if (authLinksEl) authLinksEl.remove();
+                const authFormsEl = document.getElementById('authForms'); if (authFormsEl) authFormsEl.style.display='none';
+                const userInfo = document.createElement('div'); userInfo.id = 'userInfo'; userInfo.innerHTML = `Signed in as ${info.username} <button id="logoutBtn">Logout</button>`;
+                document.querySelector('main').insertBefore(userInfo, document.querySelector('section'));
+                const logout = document.getElementById('logoutBtn'); if (logout) logout.addEventListener('click', async () => { const r = await fetch('/logout', {method:'POST', credentials:'same-origin'}); if (r.ok){ userInfo.remove(); bindAuthButtons(); showNotif('Logged out'); loadTasks(); } });
+                showNotif('Registered and logged in');
+                loadTasks();
+              }
+            } else {
+              document.getElementById('regError').textContent = (await res.json()).error || 'Register failed';
+            }
+          });
+        
+          // helper: show notifications
+          function showNotif(msg, isError=false){
+            const n = document.getElementById('notif');
+            n.textContent = msg;
+            n.style.color = isError ? 'red' : 'green';
+            setTimeout(()=>{ if (n.textContent===msg) n.textContent=''; }, 3000);
+          }
+        });
+      </script>
+    </main>
+  </body>
+</html>
